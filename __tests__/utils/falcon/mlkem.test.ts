@@ -12,7 +12,7 @@ import {
 // Not exported by starknet/falcon: reached through its module.
 import { hashBytes } from '../../../src/falcon/mlkem/utils/bytes';
 // SLH-DSA keys A and B, and an exchange between two SLH-DSA accounts, signed once by these keys: a
-// SLH-DSA signature takes about 10 s, so the tests only check stored ones. Also the ML-KEM key of
+// SLH-DSA signature takes about 2 s, so the tests only check stored ones. Also the ML-KEM key of
 // Dave, signed by Frank, whose account has the accountType 'blake2s-tagged'.
 import slhDsaKeys from '../../../__mocks__/slhDsa/blake2sTestData.json';
 import slhDsaExchange from '../../../__mocks__/slhDsa/mlkemTestData.json';

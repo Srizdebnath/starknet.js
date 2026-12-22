@@ -7,9 +7,11 @@
   layout, the hint is computed again for this check). A faulty computation throws instead of
   producing a signature the contract would reject.
 - **Randomness.** The salt (S2morrow: 2 × 248-bit felts; OpenZeppelin: 40 bytes, so 2 × 160-bit
-  felts) and the 48-byte Gaussian sampler seed come from `crypto.getRandomValues` through two
-  separate draws. The sampler seed never depends on the public salt (unlike falcon-rs, whose
-  sampler seed is the first 40 bytes of the published salt).
+  felts) comes from `crypto.getRandomValues`, with a new draw for each signature. noble derives the
+  48-byte Gaussian sampler seed from the secret key and the hash point (SHAKE256): nobody can
+  compute it from a published signature (unlike falcon-rs, whose sampler seed is the first 40 bytes
+  of the published salt). The same hash point always gives the same signature, never a second one:
+  two different signatures of one hash point would leak information about the secret key.
 - **Strict validation, never repair.**
   - NIST secret key: 1281 bytes, header `0x59`, coefficient bounds, forbidden values, f invertible,
     NTRU equation `f·G − g·F = q` checked.
@@ -30,11 +32,10 @@
   cast) can reach it. It is the extension point of the signers, not a security boundary.
 - **Best-effort wiping** of secret intermediates (f, g, F, G, their encodings and the arrays
   derived from them, FFT basis) in `finally` blocks, also when an error is thrown.
-- **Bounded work.** Sampling is capped at 1000 attempts. A felt string longer than any felt252
+- **Bounded work.** noble stops sampling after 1024 attempts. A felt string longer than any felt252
   (more than 64 hex or 76 decimal digits) is refused before any conversion.
-- **Traceable vendored code.** `src/thirdParty/noble-post-quantum/PATCH.md` records the upstream
-  package, the exact diff and the SHA-256 of every vendored file, checked by
-  `__tests__/utils/thirdParty/vendor.test.ts`.
+- **Pinned noble.** `package.json` pins the exact version of `@noble/post-quantum`: a new version
+  comes only with a new release of starknet.js.
 
 ## What is NOT covered
 
@@ -93,7 +94,7 @@ What is covered:
   refuses an expired key.
 - **Best-effort wiping** of the ML-KEM secret key (built again from the seed at each
   `decapsulate`, and wiped in a `finally` block) and of the raw ML-KEM secret.
-- **Reference data.** The copy of ML-KEM-768 gives the results of three NIST ACVP cases of FIPS
+- **Reference data.** The ML-KEM-768 of noble gives the results of three NIST ACVP cases of FIPS
   203 (`__tests__/utils/falcon/engine.test.ts`).
 
 What is NOT covered:

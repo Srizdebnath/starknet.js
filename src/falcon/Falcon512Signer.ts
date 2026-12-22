@@ -56,9 +56,8 @@ function assertV3(details: starknet.InvocationsDetailsWithNonce): void {
  * Status:
  * - This is Falcon as submitted to Round 3 of the NIST post-quantum standardization, not FN-DSA
  *   (FIPS 206). FN-DSA is not final yet, and will most likely be incompatible with it.
- * - The Falcon code is a patched copy of `@noble/post-quantum` 0.7.1, kept until noble publishes
- *   the API this signer needs. noble has no independent audit: its author audited version 0.6.1
- *   (April 2026).
+ * - The Falcon code comes from `@noble/post-quantum`. noble has no independent audit: its author
+ *   audited version 0.6.1 (April 2026).
  * - Signing is not constant-time: do not sign where an attacker can measure its timing closely.
  * - Only V3 transactions are supported.
  */

@@ -1,8 +1,8 @@
+import { PARAMS } from '@noble/post-quantum/slh-dsa.js';
 import { encode } from '../../../src';
 import { SlhDsaSigner } from '../../../src/slh-dsa';
 import { bytesToFelts, feltsToBytes, hashToBytes } from '../../../src/slh-dsa/encoding';
 import { taggedBlake2sContext } from '../../../src/slh-dsa/taggedBlake2s';
-import { PARAMS } from '../../../src/thirdParty/noble-post-quantum/slh-dsa';
 import testData from '../../../__mocks__/slhDsa/blake2sTaggedTestData.json';
 
 // The expected values come from a reference signer written in Rust, independent of starknet.js.

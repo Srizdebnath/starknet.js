@@ -95,8 +95,9 @@ export function parseOzSignature(signature: readonly unknown[], variant: OzVaria
 
 /**
  * Signs a message hash for an OpenZeppelin account (internal: never exported by index.ts, to avoid
- * blind signing). The salt is 40 random bytes; the engine draws its own sampler seed, independent
- * from the public salt. The encoded signature is checked again before being returned.
+ * blind signing). The salt is 40 random bytes; the engine derives its sampler seed from the secret
+ * key and the hash point, so nobody can compute it from the public salt. The encoded signature is
+ * checked again before being returned.
  * @param {bigint} msgHash the hash to sign, a felt252
  * @param {Uint8Array} secretKey the NIST Falcon-512 secret key (1281 bytes)
  * @param {Uint16Array} pkNtt the NTT of the public polynomial h

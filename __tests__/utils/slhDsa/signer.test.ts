@@ -17,7 +17,7 @@ import { ownershipAcceptanceHash } from '../../../src/slh-dsa/ownership';
 import testData from '../../../__mocks__/slhDsa/blake2sTestData.json';
 import { giftTypedData } from '../falcon/helpers/giftTypedData';
 
-// A real signature takes about 10 s: here the engine signs nothing. Its `sign` is a spy that
+// A real signature takes about 2 s: here the engine signs nothing. Its `sign` is a spy that
 // returns the stored signature, so that each test checks the message given to SLH-DSA and the felts
 // returned. The real signature is tested on the devnet (__tests__/slhDsaAccount.http.test.ts).
 const mockSign = jest.fn();

@@ -18,13 +18,9 @@
  * publishes an ML-KEM key, signed by her account. Bob sends her a capsule, signed by his account.
  * Then both have the same secret. See `mlkem.createKey`.
  *
- * The Falcon code is a copy of `@noble/post-quantum` 0.7.1 (MIT, Paul Miller), with one addition:
- * signing and verifying a hash point computed outside noble, because the `'poseidon'` and S2morrow
- * accounts hash the transaction with Poseidon, not with SHAKE256. This addition is proposed to noble in
- * https://github.com/paulmillr/noble-post-quantum/pull/55. Once noble publishes it,
- * `starknet/falcon` will use the npm package and drop the copy, with no change to its own API.
- * The ML-KEM code of `mlkem` is a copy of the same version, with no addition: it moves to the npm
- * package together with the Falcon code.
+ * The Falcon and ML-KEM code comes from `@noble/post-quantum` (MIT, Paul Miller). Its low-level
+ * API signs and checks a hash point computed by starknet.js, because the `'poseidon'` and S2morrow
+ * accounts hash the transaction with Poseidon, not with SHAKE256.
  *
  * Status: Falcon as submitted to Round 3 of the NIST post-quantum standardization, not FN-DSA
  * (FIPS 206); noble has no independent audit (its author audited version 0.6.1); signing is not

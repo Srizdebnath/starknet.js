@@ -1,7 +1,6 @@
 import { blake2s } from '@noble/hashes/blake2.js';
 import { concatBytes } from '@noble/hashes/utils.js';
-import type { ADRS, Context, GetContext } from '../thirdParty/noble-post-quantum/slh-dsa';
-import type { TRet } from '../thirdParty/noble-post-quantum/utils';
+import type { ADRS, Context, GetContext } from '@noble/post-quantum/slh-dsa.js';
 
 /** The length of each tag, in bytes. Every input then starts on a 4-byte boundary. */
 const TAG_LENGTH = 8;
@@ -64,8 +63,7 @@ const SHORT_ADDRESS_BYTES = [
 ];
 
 /**
- * The six hash functions of the account type `'blake2s-tagged'`, for the SLH-DSA code of noble
- * (`gen` of the copy in `src/thirdParty/noble-post-quantum/`).
+ * The six hash functions of the account type `'blake2s-tagged'`, for `createSlhDsa` of noble.
  *
  * The scheme is SLH-DSA-128s, built as the SHAKE instantiation of FIPS 205 (section 11.1), with two
  * changes. First, each function is a BLAKE2s-256 of a header and its inputs: the header is the tag
@@ -81,8 +79,12 @@ const SHORT_ADDRESS_BYTES = [
  * @throws {Error} when the parameters are not those of 128s
  * @example
  * ```typescript
- * import { gen, PARAMS } from '../thirdParty/noble-post-quantum/slh-dsa';
- * const slh = gen(PARAMS['128s'], { isCompressed: false, getContext: taggedBlake2sContext });
+ * import { createSlhDsa, PARAMS } from '@noble/post-quantum/slh-dsa.js';
+ * import { taggedBlake2sContext } from './taggedBlake2s';
+ * const slh = createSlhDsa(PARAMS['128s'], {
+ *   isCompressed: false,
+ *   getContext: taggedBlake2sContext,
+ * });
  * const result = slh.keygen(new Uint8Array(48));
  * // result = { publicKey: Uint8Array(32) [...], secretKey: Uint8Array(64) [...] }
  * ```
@@ -150,6 +152,6 @@ export const taggedBlake2sContext: GetContext = (opts) => {
         prfOut.fill(0);
       },
     };
-    return context as TRet<Context>;
+    return context as Context;
   };
 };
