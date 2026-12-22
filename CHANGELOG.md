@@ -1,3 +1,9 @@
+## [11.14.6](https://github.com/starknet-foundation/starknet.js/compare/v11.14.5...v11.14.6) (2026-12-22)
+
+### Bug Fixes
+
+- **falcon, slh-dsa:** use @noble/post-quantum 0.8.1 from npm instead of a patched copy ([a149c75](https://github.com/starknet-foundation/starknet.js/commit/a149c75bd28158b5cc019fee44f8cae6903037e2))
+
 ## [11.14.5](https://github.com/starknet-foundation/starknet.js/compare/v11.14.4...v11.14.5) (2026-12-18)
 
 ### Bug Fixes
