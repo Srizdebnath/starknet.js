@@ -24,9 +24,8 @@
   private field. No public method signs an arbitrary hash: `signRaw` is protected.
 - **Best-effort wiping.** A refused secret key, the seed copied for the key check, and the secret key
   computed again for the check are wiped.
-- **Traceable vendored code.** `src/thirdParty/noble-post-quantum/PATCH.md` records the upstream
-  package, the exact diff and the SHA-256 of every vendored file, checked by
-  `__tests__/utils/thirdParty/vendor.test.ts`.
+- **Pinned noble.** `package.json` pins the exact version of `@noble/post-quantum`: a new version
+  comes only with a new release of starknet.js.
 - **Hash functions checked against reference data.** The hash functions of `'blake2s-tagged'`
   (`taggedBlake2s.ts`) are tested against the outputs of an independent signer written in Rust: each
   function, the keys, and a signature, byte for byte.

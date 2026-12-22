@@ -1,8 +1,8 @@
 import { randomBytes } from '@noble/hashes/utils.js';
+import { falcon512 as nobleFalcon512 } from '@noble/post-quantum/falcon.js';
 import { constants, encode, num } from '../../../src';
 import { falcon512 } from '../../../src/falcon';
 import { nobleEngine, type FalconEngine } from '../../../src/falcon/engine/engine';
-import { falcon512 as nobleFalcon512 } from '../../../src/thirdParty/noble-post-quantum/falcon';
 import { PACKED_SLOTS, Q, QB } from '../../../src/falcon/s2morrow/constants';
 import { hashToPoint } from '../../../src/falcon/s2morrow/hashToPoint';
 import { publicKeyToNtt } from '../../../src/falcon/s2morrow/keys';
@@ -143,13 +143,13 @@ describe('dependability', () => {
     expect(verifyHash(MSG, sig, pkNtt)).toBe(true);
   });
 
-  test('with the default engine, a fixed salt still gives a different s1 (fresh sampler seed)', () => {
+  test('with the default engine, a fixed salt gives the same s1 (seed from the key and the hash point)', () => {
     const fixedSalt = (n: number): Uint8Array => new Uint8Array(n).fill(0x42);
     const deps: SignDeps = { engine: nobleEngine, randomBytes: fixedSalt };
     const a = parseSignature(signHash(MSG, secretKey, pkNtt, deps));
     const b = parseSignature(signHash(MSG, secretKey, pkNtt, deps));
     expect(a.salt).toEqual(b.salt);
-    expect(Array.from(a.s1)).not.toEqual(Array.from(b.s1));
+    expect(Array.from(a.s1)).toEqual(Array.from(b.s1));
   });
 });
 

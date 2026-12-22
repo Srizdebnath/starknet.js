@@ -9,7 +9,7 @@ export type SlhDsaKeyPair = { secretKey: Uint8Array; publicKey: Uint8Array };
 const SEED_LENGTH = 48;
 
 /**
- * Creates a new key pair for an account type, from 48 random bytes. Takes about 1 s.
+ * Creates a new key pair for an account type, from 48 random bytes. Takes about 0.3 s.
  * @param {SlhDsaOptions} options `accountType`: the type of the account that will use the key
  * @returns {SlhDsaKeyPair} the secret key (64 bytes) and the public key (32 bytes)
  * @throws {Error} when the options are invalid
@@ -26,7 +26,7 @@ export function generateKeyPair(options: SlhDsaOptions): SlhDsaKeyPair {
 
 /**
  * Checks a secret key and returns its public key. The secret key holds its public key (its last 32
- * bytes); this function computes it again from the seeds, and compares. Takes about 1 s.
+ * bytes); this function computes it again from the seeds, and compares. Takes about 0.3 s.
  * @param {Uint8Array} secretKey the secret key, 64 bytes; not modified
  * @param {SlhDsaAccountType} accountType the account type, already checked
  * @returns {Uint8Array} the public key, 32 bytes
@@ -59,7 +59,7 @@ export function checkedPublicKey(
 }
 
 /**
- * Checks a secret key fully, and returns its public key. Takes about 1 s.
+ * Checks a secret key fully, and returns its public key. Takes about 0.3 s.
  * @param {Uint8Array | string} secretKey the secret key, 64 bytes, as a Uint8Array or a hex string
  * @param {SlhDsaOptions} options `accountType`: the type of the account that uses the key
  * @returns {Uint8Array} the public key, 32 bytes

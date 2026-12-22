@@ -1,7 +1,7 @@
 import { concatBytes, hexToBytes } from '@noble/hashes/utils.js';
+import { falcon512 } from '@noble/post-quantum/falcon.js';
 import nistMlKem768 from '../../../__mocks__/falcon/nistMlKem768.json';
 import { ml_kem768, nobleEngine } from '../../../src/falcon/engine/engine';
-import { falcon512 } from '../../../src/thirdParty/noble-post-quantum/falcon';
 
 const N = 512;
 const Q = 12289;
@@ -9,7 +9,7 @@ const randomHashPoint = (): Uint16Array =>
   Uint16Array.from({ length: N }, () => Math.floor(Math.random() * Q));
 const { secretKey, publicKey } = falcon512.keygen();
 
-describe('patched noble: falcon512.internal', () => {
+describe('noble: falcon512.internal', () => {
   test('sign returns an s2 accepted by verify', () => {
     const hp = randomHashPoint();
     const s2 = falcon512.internal.sign(hp, secretKey);
@@ -39,10 +39,11 @@ describe('patched noble: falcon512.internal', () => {
     expect(random.mock.calls).toEqual([[48], [48]]);
   });
 
-  test('sign throws when the iteration cap is exhausted', () => {
-    expect(() =>
-      falcon512.internal.sign(randomHashPoint(), secretKey, { maxIterations: 0 })
-    ).toThrow('iteration cap');
+  test('sign is deterministic by default: the same key and hash point give the same s2', () => {
+    const hp = randomHashPoint();
+    const a = falcon512.internal.sign(hp, secretKey);
+    const b = falcon512.internal.sign(hp, secretKey);
+    expect(Array.from(a)).toEqual(Array.from(b));
   });
 
   test('sign and verify reject malformed inputs', () => {
@@ -54,11 +55,6 @@ describe('patched noble: falcon512.internal', () => {
     expect(() => falcon512.internal.sign(hp, secretKey.slice(1))).toThrow();
     const s2 = falcon512.internal.sign(hp, secretKey);
     expect(() => falcon512.internal.verify(s2.slice(1), hp, publicKey)).toThrow('s2');
-  });
-
-  test('the upstream detached API still works', () => {
-    const msg = new Uint8Array([1, 2, 3]);
-    expect(falcon512.verify(falcon512.sign(msg, secretKey), msg, publicKey)).toBe(true);
   });
 });
 
@@ -77,9 +73,9 @@ describe('nobleEngine', () => {
   });
 });
 
-// The copy of noble for ML-KEM-768 (`noble/ml-kem.ts`) must give the results that the NIST gives
-// for FIPS 203. Data and source: __mocks__/falcon/README.md.
-describe('noble copy: ML-KEM-768 gives the results of the NIST', () => {
+// ML-KEM-768 of noble must give the results that the NIST gives for FIPS 203. Data and source:
+// __mocks__/falcon/README.md.
+describe('noble: ML-KEM-768 gives the results of the NIST', () => {
   test('creating the keys: from d and z, the expected public key and secret key', () => {
     const { keyGen } = nistMlKem768;
     // The seed is d, then z (64 bytes). It is also the seed that `mlkem.createKey` gives to Alice.

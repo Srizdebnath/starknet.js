@@ -1,5 +1,6 @@
-import { gen, PARAMS, slh_dsa_blake2s_128s } from '../thirdParty/noble-post-quantum/slh-dsa';
+import { createSlhDsa, PARAMS } from '@noble/post-quantum/slh-dsa.js';
 import type { SlhDsaAccountType } from './accountType';
+import { blake2sContext } from './blake2s';
 import { taggedBlake2sContext } from './taggedBlake2s';
 
 /** The SLH-DSA functions that `starknet/slh-dsa` uses, for one account type. */
@@ -46,18 +47,23 @@ export type SlhDsaEngine = {
   verify: (signature: Uint8Array, message: Uint8Array, publicKey: Uint8Array) => boolean;
 };
 
+/** SLH-DSA-128s with the hash functions of `blake2s.ts`. */
+const slhDsaBlake2s128s = createSlhDsa(PARAMS['128s'], {
+  isCompressed: false,
+  getContext: blake2sContext,
+});
+
 /**
- * The engine of the account type `'blake2s'`: the copy of `@noble/post-quantum` 0.7.1, with the
- * BLAKE2s variant added to it (see `src/thirdParty/noble-post-quantum/PATCH.md`). Empty context, and a
- * new random value for each signature (the default of FIPS 205). This file is the only one of
- * `src/slh-dsa/` that imports code from the copy (`taggedBlake2s.ts` imports only its types).
+ * The engine of the account type `'blake2s'`: the SLH-DSA code of `@noble/post-quantum`, with the
+ * hash functions of `blake2s.ts`. Empty context, and a new random value for each signature (the
+ * default of FIPS 205). This file is the only one of `src/slh-dsa/` that imports code from
+ * `@noble/post-quantum`: `blake2s.ts` and `taggedBlake2s.ts` import only its types.
  */
 export const blake2sEngine: SlhDsaEngine = Object.freeze({
-  keygen: (seed?: Uint8Array) => slh_dsa_blake2s_128s.keygen(seed),
-  sign: (message: Uint8Array, secretKey: Uint8Array) =>
-    slh_dsa_blake2s_128s.sign(message, secretKey),
+  keygen: (seed?: Uint8Array) => slhDsaBlake2s128s.keygen(seed),
+  sign: (message: Uint8Array, secretKey: Uint8Array) => slhDsaBlake2s128s.sign(message, secretKey),
   verify: (signature: Uint8Array, message: Uint8Array, publicKey: Uint8Array) =>
-    slh_dsa_blake2s_128s.verify(signature, message, publicKey),
+    slhDsaBlake2s128s.verify(signature, message, publicKey),
 });
 
 /**
@@ -67,16 +73,16 @@ export const blake2sEngine: SlhDsaEngine = Object.freeze({
 const TAGGED_CONTEXT = new TextEncoder().encode('STARKNET/ACCOUNT-SIGNATURE/v0');
 
 /** SLH-DSA-128s with the hash functions of `taggedBlake2s.ts`. */
-const slhDsaBlake2sTagged128s = gen(PARAMS['128s'], {
+const slhDsaBlake2sTagged128s = createSlhDsa(PARAMS['128s'], {
   isCompressed: false,
   getContext: taggedBlake2sContext,
 });
 
 /**
- * The engine of the account type `'blake2s-tagged'`: the SLH-DSA code of the copy of noble, with the
- * hash functions of `taggedBlake2s.ts`. Signing is deterministic: `extraEntropy: false` uses PK.seed as
- * the random value (FIPS 205, section 9.2), so the same key and message always give the same
- * signature.
+ * The engine of the account type `'blake2s-tagged'`: the SLH-DSA code of `@noble/post-quantum`,
+ * with the hash functions of `taggedBlake2s.ts`. Signing is deterministic: `extraEntropy: false`
+ * uses PK.seed as the random value (FIPS 205, section 9.2), so the same key and message always
+ * give the same signature.
  */
 export const blake2sTaggedEngine: SlhDsaEngine = Object.freeze({
   keygen: (seed?: Uint8Array) => slhDsaBlake2sTagged128s.keygen(seed),

@@ -20,10 +20,10 @@
  * Neither conforms to FIPS 205. BLAKE2s is a native instruction of Cairo, which keeps the on-chain
  * check cheap.
  *
- * The SLH-DSA code is a copy of `@noble/post-quantum` 0.7.1 (MIT, Paul Miller), with one addition:
- * the BLAKE2s variant of `'blake2s'`. The hash functions of `'blake2s-tagged'` are written in
- * starknet.js. Status: the account contracts are not audited; a signature takes several seconds in
- * JavaScript and blocks the thread. Details in the documentation of `SlhDsaSigner`.
+ * The SLH-DSA code comes from `@noble/post-quantum` (MIT, Paul Miller), and the hash functions of
+ * both account types are written in starknet.js. Status: the account contracts are not audited; a
+ * signature takes about 2 s in JavaScript and blocks the thread. Details in the documentation of
+ * `SlhDsaSigner`.
  *
  * To share a post-quantum secret with another account, use `mlkem` of `starknet/falcon`: it accepts
  * the SLH-DSA accounts (ML-KEM-768, FIPS 203).

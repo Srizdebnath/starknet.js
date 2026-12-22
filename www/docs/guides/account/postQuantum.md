@@ -26,12 +26,12 @@ On Starknet, every account is a smart contract, so an account can check any kind
 
 ## Which account?
 
-![Comparison for daily use. Usable every day: 1. Falcon-512/Poseidon, 16 ms to sign a transaction, a STRK transfer uses about 10 times the gas of an ECDSA one (0.28 STRK). 2. Falcon-512/SHAKE-256 (hint), OpenZeppelin: 9.6 ms, about 24 times. 3. Falcon-512/SHAKE-256 (direct), OpenZeppelin: 9.1 ms, about 32 times. Too slow for daily use, but built on hashes only: 4. SLH-DSA-128s/BLAKE2s-tagged: 5.8 s, about 20 times. 5. SLH-DSA-128s/BLAKE2s: 9.4 s, about 19 times. Missing a key property: 6. Falcon-512/Poseidon (S2morrow): no key change, no upgrade. 7. ECDSA: broken by a quantum computer.](./pictures/pq-accounts-daily-use.svg)
+![Comparison for daily use. Usable every day: 1. Falcon-512/Poseidon, 12.5 ms to sign a transaction, a STRK transfer uses about 10 times the gas of an ECDSA one (0.28 STRK). 2. Falcon-512/SHAKE-256 (hint), OpenZeppelin: 6.6 ms, about 24 times. 3. Falcon-512/SHAKE-256 (direct), OpenZeppelin: 6.2 ms, about 32 times. Slower to sign, but built on hashes only: 4. SLH-DSA-128s/BLAKE2s-tagged: 1.8 s, about 20 times. 5. SLH-DSA-128s/BLAKE2s: 2.3 s, about 19 times. Missing a key property: 6. Falcon-512/Poseidon (S2morrow): no key change, no upgrade. 7. ECDSA: broken by a quantum computer.](./pictures/pq-accounts-daily-use.svg)
 
 Three accounts stand out:
 
 - **For daily use: Falcon-512/Poseidon** (`accountType: 'poseidon'`). The cheapest account that can change its key and upgrade its class. Its hash function, Poseidon, is not the one of the Falcon standard.
-- **For long-term value: SLH-DSA-128s/BLAKE2s-tagged** (`accountType: 'blake2s-tagged'`). It rests on hash functions only. A signature takes about 6 seconds: fine for a vault, slow for daily use.
+- **For long-term value: SLH-DSA-128s/BLAKE2s-tagged** (`accountType: 'blake2s-tagged'`). It rests on hash functions only. A signature takes about 2 seconds: slow next to Falcon-512, but fine for a vault.
 - **The closest to NIST: Falcon-512/SHAKE-256 (hint)** (`accountType: 'oz-hint'`), from [OpenZeppelin Contracts for Cairo](https://github.com/OpenZeppelin/cairo-contracts) (pre-release v4.1.0-rc.0). Falcon with SHAKE-256, as NIST studied it. A transfer uses about 2.3 times the gas of Falcon-512/Poseidon.
 
 The other accounts have no advantage for a new account: Falcon-512/SHAKE-256 (direct) (`'oz-direct'`) uses more gas than the hint version, and SLH-DSA-128s/BLAKE2s (`'blake2s'`) is slower than the tagged version. Starknet.js keeps the S2morrow account for compatibility (see [Legacy: the S2morrow account](#legacy-the-s2morrow-account)).
@@ -271,8 +271,8 @@ The SLH-DSA tools are imported from `starknet/slh-dsa`, another entry point of t
 import { SlhDsaSigner, slhDsa } from 'starknet/slh-dsa';
 
 const options = { accountType: 'blake2s-tagged' } as const;
-const { secretKey, publicKey } = slhDsa.generateKeyPair(options); // about 1 s
-const slhSigner = new SlhDsaSigner(secretKey, options); // checks the key: about 1 s
+const { secretKey, publicKey } = slhDsa.generateKeyPair(options); // about 0.2 s
+const slhSigner = new SlhDsaSigner(secretKey, options); // checks the key: about 0.2 s
 const slhClassHash = '0x077bbf717b8d23178d2e21e9373e05526cc042c762a4421e65fcb9695f2b4c9c';
 ```
 
@@ -280,7 +280,7 @@ Then follow the steps of a Falcon-512 account, with `slhSigner` and `slhClassHas
 
 - The `accountType` option is required: `'blake2s-tagged'` or `'blake2s'`. A key belongs to one type.
 - The secret key has 64 bytes, and the public key 32 bytes. `getPackedPublicKey()` gives 2 felts, and a signature has 491 felts.
-- A signature takes about 6 seconds with `'blake2s-tagged'` and 9 seconds with `'blake2s'`, and blocks the JavaScript thread: in a browser, sign in a Web Worker. With `{ skipValidate: false }`, each transaction is signed twice, for the fee estimate and for the sending. To sign it once, give the `resourceBounds` yourself.
+- A signature takes about 1.8 seconds with `'blake2s-tagged'` and 2.3 seconds with `'blake2s'`, and blocks the JavaScript thread: in a browser, sign in a Web Worker. With `{ skipValidate: false }`, each transaction is signed twice, for the fee estimate and for the sending. To sign it once, give the `resourceBounds` yourself.
 - With `'blake2s-tagged'`, the same key and hash always give the same signature.
 - To check a message off-chain: `slhDsa.verifyMessage(myTypedData, signature, publicKey, accountAddress, options)`.
 
@@ -377,7 +377,7 @@ falcon-rs derives the random seed of each signature from its public salt, so the
 - **Falcon, not yet FN-DSA.** This is Falcon as submitted to Round 3 of the NIST process. The NIST standard based on Falcon, FN-DSA (FIPS 206), is still in development ([NIST](https://csrc.nist.gov/projects/post-quantum-cryptography/post-quantum-cryptography-standardization), August 2026). The README of noble, the library this code comes from, says that FN-DSA would most likely be incompatible with Falcon.
 - **SLH-DSA, with another hash.** The two SLH-DSA accounts follow FIPS 205 with BLAKE2s in place of its hash functions, to save gas: they do not conform to FIPS 205.
 - **No published audit of the accounts.** The Falcon accounts of OpenZeppelin come with the pre-release v4.1.0-rc.0, after the last audit of OpenZeppelin Contracts for Cairo (v4.0.0, July 2026). The S2morrow repository mentions no audit. The Falcon-512/Poseidon and SLH-DSA accounts are not audited either.
-- **A copy of noble, without independent audit.** The Falcon, SLH-DSA and ML-KEM code is a copy of [`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum) 0.7.1, with two additions: signing a Falcon hash point computed outside noble (now merged in noble, [PR #55](https://github.com/paulmillr/noble-post-quantum/pull/55)), and the BLAKE2s variants of SLH-DSA. noble has no independent audit: its author audited version 0.6.1 (April 2026).
+- **The noble library, without independent audit.** The Falcon, SLH-DSA and ML-KEM code comes from [`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum), and starknet.js writes the BLAKE2s hash functions of the two SLH-DSA accounts. noble has no independent audit: its author audited version 0.6.1 (April 2026).
 - **Not constant-time.** The time needed to sign can depend on the secret key. Do not sign on a machine where an attacker can measure this time closely, like a shared server.
 
 Complete scripts are in the [Starknet.js workshop](https://github.com/PhilippeR26/starknet.js-workshop-typescript/tree/main/src/scripts/signature): `falcon512/OZfalcon512-poseidon/` for Falcon-512/Poseidon, `slh-dsa/slh-dsa-shake2s-128/` for SLH-DSA-128s/BLAKE2s-tagged, and `falcon512/OZfalcon512/` for the OpenZeppelin accounts (deployment, key change, migration, shared secret).

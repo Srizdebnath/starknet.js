@@ -16,7 +16,7 @@ import {
 const SLH_DSA_CLASS_HASH = '0x07447ab103ca93652ba42729ff22f60f68784a7b57ac4383b71be5a159b3bd9';
 const options = { accountType: 'blake2s' } as const;
 
-// A SLH-DSA signature takes about 10 s. To keep this file short, it signs twice only: the
+// A SLH-DSA signature takes about 2 s. To keep this file short, it signs twice only: the
 // set_public_key transaction and its acceptance. The account is deployed through the UDC by the
 // test account, and the transaction gets fixed resource bounds, so that no fee estimate signs it
 // again. This transaction checks two SLH-DSA signatures (its own one in __validate__, and the

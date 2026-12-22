@@ -2,17 +2,10 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 // src/falcon/ reaches the core of starknet.js only through the package name, and stays browser-safe.
-// Its only relative import outside its folder is the copy of noble, shared with src/slh-dsa/.
+// Its relative imports stay inside its folder.
 const SRC = path.join(__dirname, '..', '..', '..', 'src');
 const FALCON = path.join(SRC, 'falcon');
-const NOBLE = path.join(SRC, 'thirdParty', 'noble-post-quantum');
-const ALLOWED_PACKAGES = [
-  '@noble/ciphers',
-  '@noble/curves',
-  '@noble/hashes',
-  '@scure/starknet',
-  'starknet',
-];
+const ALLOWED_PACKAGES = ['@noble/hashes', '@noble/post-quantum', '@scure/starknet', 'starknet'];
 const STARKNET_IMPORT = "import * as starknet from 'starknet';";
 
 const listTsFiles = (dir: string): string[] =>
@@ -37,15 +30,7 @@ const importSpecifiers = (source: string): string[] => {
 };
 
 const falconFiles = listTsFiles(FALCON);
-const nobleFiles = listTsFiles(NOBLE);
 const relative = (file: string): string => path.relative(SRC, file);
-
-/**
- * The folders that a relative import of this file may reach: a file of src/falcon/ may import from
- * src/falcon/ and from the noble copy; a file of the copy, only from the copy.
- */
-const allowedFolders = (file: string): string[] =>
-  file.startsWith(NOBLE) ? [NOBLE] : [FALCON, NOBLE];
 
 describe('src/falcon boundaries', () => {
   test('the import scanner sees side-effect imports and import(), not commented ones', () => {
@@ -53,13 +38,13 @@ describe('src/falcon boundaries', () => {
     expect(importSpecifiers(source)).toEqual(['x', 'y']);
   });
 
-  test('relative imports stay inside src/falcon/ or the noble copy, and packages are in the allow-list', () => {
-    const violations = [...falconFiles, ...nobleFiles].flatMap((file) =>
+  test('relative imports stay inside src/falcon/, and packages are in the allow-list', () => {
+    const violations = falconFiles.flatMap((file) =>
       importSpecifiers(readFileSync(file, 'utf8')).flatMap((specifier) => {
         if (specifier.startsWith('.')) {
           const target = path.resolve(path.dirname(file), specifier);
-          const inside = allowedFolders(file).some((folder) => target.startsWith(folder));
-          return inside ? [] : [`${relative(file)}: import '${specifier}' leaves its folders`];
+          const inside = target.startsWith(FALCON);
+          return inside ? [] : [`${relative(file)}: import '${specifier}' leaves its folder`];
         }
         const allowed = ALLOWED_PACKAGES.some(
           (pkg) => specifier === pkg || specifier.startsWith(`${pkg}/`)

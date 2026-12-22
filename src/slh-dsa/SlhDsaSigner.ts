@@ -40,9 +40,9 @@ function assertV3(details: starknet.InvocationsDetailsWithNonce): void {
  *   48-byte seed (SK.seed, SK.prf, PK.seed), gives the secret key: the seed, then PK.root (the last
  *   16 bytes of its public key).
  *
- * Signing is slow: several seconds per signature in JavaScript (about 10 s with `'blake2s'`, on an
- * Intel Core i5-10300H with Node.js 26), and it blocks the thread. In a browser, sign in a Web
- * Worker.
+ * Signing is slow: about 2 s per signature in JavaScript (2.3 s with `'blake2s'` and 1.8 s with
+ * `'blake2s-tagged'`, on an Intel Core i5-10300H with Node.js 26), and it blocks the thread. In a
+ * browser, sign in a Web Worker.
  *
  * Fees: the on-chain verification costs much more L2 gas than an ECDSA one. By default, the fee
  * estimates of `Account` skip the validation of the signature (`skipValidate: true`), so they leave
@@ -51,8 +51,8 @@ function assertV3(details: starknet.InvocationsDetailsWithNonce): void {
  *
  * Status:
  * - The account contracts are not audited.
- * - The SLH-DSA code is a copy of `@noble/post-quantum` 0.7.1, with the BLAKE2s variant added to it.
- *   The hash functions of `'blake2s-tagged'` are written in starknet.js (`taggedBlake2s.ts`).
+ * - The SLH-DSA code comes from `@noble/post-quantum`. The hash functions of both account types are
+ *   written in starknet.js (`blake2s.ts` and `taggedBlake2s.ts`).
  * - Only V3 transactions are supported.
  */
 export class SlhDsaSigner implements starknet.SignerInterface {
@@ -65,7 +65,7 @@ export class SlhDsaSigner implements starknet.SignerInterface {
   readonly #accountType: SlhDsaAccountType;
 
   /**
-   * Builds a signer from a secret key. The key is checked against the account type (about 1 s),
+   * Builds a signer from a secret key. The key is checked against the account type (about 0.3 s),
    * then copied: the signer keeps its own copy, in a private field.
    * @param {Uint8Array | string} secretKey the secret key, 64 bytes, as a Uint8Array or a hex string.
    * Prefer a Uint8Array: a string cannot be wiped from memory.
@@ -128,7 +128,7 @@ export class SlhDsaSigner implements starknet.SignerInterface {
   }
 
   /**
-   * Signs a SNIP-12 message (TypedData) for off-chain use. Takes about 10 s.
+   * Signs a SNIP-12 message (TypedData) for off-chain use. Takes about 2 s.
    * @param {TypedData} typedData the message to sign
    * @param {string} accountAddress address of the account that signs the message
    * @returns {Promise<Signature>} the signature: 491 felts, as hex strings
@@ -146,7 +146,7 @@ export class SlhDsaSigner implements starknet.SignerInterface {
   }
 
   /**
-   * Signs an INVOKE transaction (V3 only). Takes about 10 s.
+   * Signs an INVOKE transaction (V3 only). Takes about 2 s.
    * @param {Call[]} transactions the calls of the transaction
    * @param {InvocationsSignerDetails} details the details needed to hash the transaction
    * @returns {Promise<Signature>} the signature: 491 felts, as hex strings
@@ -202,7 +202,7 @@ export class SlhDsaSigner implements starknet.SignerInterface {
   }
 
   /**
-   * Signs the DEPLOY_ACCOUNT transaction of a SLH-DSA account (V3 only). Takes about 10 s.
+   * Signs the DEPLOY_ACCOUNT transaction of a SLH-DSA account (V3 only). Takes about 2 s.
    * @param {DeployAccountSignerDetails} details the details needed to hash the transaction
    * @returns {Promise<Signature>} the signature: 491 felts, as hex strings
    * @throws {Error} when the transaction is not V3
@@ -251,7 +251,7 @@ export class SlhDsaSigner implements starknet.SignerInterface {
   }
 
   /**
-   * Signs a DECLARE transaction (V3 only). Takes about 10 s.
+   * Signs a DECLARE transaction (V3 only). Takes about 2 s.
    * @param {DeclareSignerDetails} details the details needed to hash the transaction
    * @returns {Promise<Signature>} the signature: 491 felts, as hex strings
    * @throws {Error} when the transaction is not V3
@@ -293,7 +293,7 @@ export class SlhDsaSigner implements starknet.SignerInterface {
   }
 
   /**
-   * Signs the acceptance of a key change of the SLH-DSA account. Takes about 10 s.
+   * Signs the acceptance of a key change of the SLH-DSA account. Takes about 2 s.
    *
    * The account changes its key when it calls its own `set_public_key(new_public_key, signature)`:
    * the current key signs that transaction, as any other, and the new key must sign an acceptance.

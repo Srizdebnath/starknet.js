@@ -152,8 +152,9 @@ const randomSaltFelt = (randomBytes: SignDeps['randomBytes']): bigint =>
 
 /**
  * Signs a message hash for the S2morrow account (internal: never exported by index.ts, to avoid
- * blind signing). The engine draws its own sampler seed, independent from the public salt. The
- * encoded signature is re-checked (reusing the hash point) before being returned.
+ * blind signing). The engine derives its sampler seed from the secret key and the hash point, so
+ * nobody can compute it from the public salt. The encoded signature is re-checked (reusing the hash
+ * point) before being returned.
  * @param {bigint} msgHash the hash to sign, a felt252
  * @param {Uint8Array} secretKey the NIST Falcon-512 secret key (1281 bytes)
  * @param {Uint16Array} pkNtt the NTT of the public polynomial h
