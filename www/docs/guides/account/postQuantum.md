@@ -26,7 +26,7 @@ On Starknet, every account is a smart contract, so an account can check any kind
 
 ## Which account?
 
-![Comparison for daily use. Usable every day: 1. Falcon-512/Poseidon, 12.5 ms to sign a transaction, a STRK transfer uses about 10 times the gas of an ECDSA one (0.28 STRK). 2. Falcon-512/SHAKE-256 (hint), OpenZeppelin: 6.6 ms, about 24 times. 3. Falcon-512/SHAKE-256 (direct), OpenZeppelin: 6.2 ms, about 32 times. Slower to sign, but built on hashes only: 4. SLH-DSA-128s/BLAKE2s-tagged: 1.8 s, about 20 times. 5. SLH-DSA-128s/BLAKE2s: 2.3 s, about 19 times. Missing a key property: 6. Falcon-512/Poseidon (S2morrow): no key change, no upgrade. 7. ECDSA: broken by a quantum computer.](./pictures/pq-accounts-daily-use.svg)
+![Comparison for daily use. Usable every day: 1. Falcon-512/Poseidon, 12.3 ms to sign a transaction, a STRK transfer uses about 10 times the gas of an ECDSA one (0.28 STRK). 2. Falcon-512/SHAKE-256 (hint), OpenZeppelin: 6.0 ms, about 24 times. 3. Falcon-512/SHAKE-256 (direct), OpenZeppelin: 5.5 ms, about 32 times. Slower to sign, but built on hashes only: 4. SLH-DSA-128s/BLAKE2s-tagged: 1.8 s, about 20 times. 5. SLH-DSA-128s/BLAKE2s: 2.3 s, about 19 times. Missing a key property: 6. Falcon-512/Poseidon (S2morrow): no key change, no upgrade. 7. ECDSA: broken by a quantum computer.](./pictures/pq-accounts-daily-use.svg)
 
 Three accounts stand out:
 

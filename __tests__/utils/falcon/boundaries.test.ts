@@ -5,7 +5,13 @@ import path from 'node:path';
 // Its relative imports stay inside its folder.
 const SRC = path.join(__dirname, '..', '..', '..', 'src');
 const FALCON = path.join(SRC, 'falcon');
-const ALLOWED_PACKAGES = ['@noble/hashes', '@noble/post-quantum', '@scure/starknet', 'starknet'];
+const ALLOWED_PACKAGES = [
+  '@noble/curves',
+  '@noble/hashes',
+  '@noble/post-quantum',
+  '@scure/starknet',
+  'starknet',
+];
 const STARKNET_IMPORT = "import * as starknet from 'starknet';";
 
 const listTsFiles = (dir: string): string[] =>

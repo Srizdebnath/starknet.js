@@ -442,33 +442,6 @@ export function decodePublicKey(publicKey: Uint8Array | string): Uint16Array {
 }
 
 /**
- * Encodes h into a NIST Falcon-512 public key.
- * @param {ArrayLike<number>} h the 512 coefficients of h, in [0, q)
- * @returns {Uint8Array} the NIST public key (897 bytes)
- * @throws {Error} when h does not have 512 coefficients, or one of them is not in [0, q)
- * @example
- * ```typescript
- * const { publicKey } = generateKeyPair(new Uint8Array(48).fill(1));
- * const result = encodePublicKey(decodePublicKey(publicKey));
- * // result = Uint8Array(897) [9, 100, 145, 86, 69, 182, …] (the same bytes as publicKey)
- * ```
- */
-export function encodePublicKey(h: ArrayLike<number>): Uint8Array {
-  if (h.length !== N) {
-    throw new Error(`Falcon512: public key polynomial must have ${N} coefficients`);
-  }
-  for (let i = 0; i < N; i++) {
-    if (!Number.isInteger(h[i]) || h[i] < 0 || h[i] >= Q) {
-      throw new Error('Falcon512: invalid public key (coefficient out of range)');
-    }
-  }
-  const out = new Uint8Array(PUBLIC_KEY_LENGTH);
-  out[0] = PUBLIC_KEY_HEADER;
-  out.set(encodeBitsMSB(h, 14), 1);
-  return out;
-}
-
-/**
  * New key pair (NIST formats). The optional seed must be 48 bytes from a CSPRNG.
  * @param {Uint8Array} [seed] 48 random bytes; by default, drawn by the engine
  * @returns {Falcon512KeyPair} the secret key (1281 bytes) and the public key (897 bytes)
@@ -488,7 +461,8 @@ export function generateKeyPair(seed?: Uint8Array): Falcon512KeyPair {
 }
 
 /**
- * Public key h = g / f mod q of a validated secret key (NIST format).
+ * Public key h = g / f mod q of a secret key (NIST format). starknet.js checks the key first (bounds,
+ * G, NTRU equation), because noble does not. Then noble computes h and encodes it.
  * @param {Uint8Array | string} secretKey the NIST secret key (1281 bytes), or its hex string
  * @returns {Uint8Array} the NIST public key (897 bytes)
  * @throws {Error} when the secret key is invalid
@@ -500,11 +474,13 @@ export function generateKeyPair(seed?: Uint8Array): Falcon512KeyPair {
  * ```
  */
 export function getPublicKey(secretKey: Uint8Array | string): Uint8Array {
-  const polys = decodeSecretKey(secretKey);
+  const polys = decodeSecretKey(secretKey); // throws for an invalid key
+  wipe(polys.f, polys.g, polys.F, polys.G);
+  const bytes = toBytes(secretKey, SECRET_KEY_LENGTH, 'secret key');
   try {
-    return encodePublicKey(divZq(polys.g, polys.f));
+    return nobleEngine.getPublicKey(bytes);
   } finally {
-    wipe(polys.f, polys.g, polys.F, polys.G);
+    wipe(bytes);
   }
 }
 

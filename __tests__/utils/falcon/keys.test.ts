@@ -8,7 +8,6 @@ import { N, Q } from '../../../src/falcon/s2morrow/constants';
 import {
   decodePublicKey,
   decodeSecretKey,
-  encodePublicKey,
   encodeSecretKey,
   publicKeyToNtt,
   toBytes,
@@ -33,11 +32,10 @@ describe('NIST key codecs, cross-checked with noble', () => {
     });
   });
 
-  test('public key decode then encode is byte-exact, coefficients < q', () => {
+  test('public key decode gives coefficients < q', () => {
     pairs.forEach(({ publicKey }) => {
       const h = decodePublicKey(publicKey);
       expect(Array.from(h).every((v) => v < Q)).toBe(true);
-      expect(buf2hex(encodePublicKey(h))).toBe(buf2hex(publicKey));
     });
   });
 
