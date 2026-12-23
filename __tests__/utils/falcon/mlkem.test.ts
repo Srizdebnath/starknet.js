@@ -365,6 +365,45 @@ describe('mlkem.decapsulate', () => {
       "ML-KEM: the account 0x57a2c is not a post-quantum account that stores its key (a Falcon-512 'poseidon' or OpenZeppelin account, or an SLH-DSA account)."
     );
   });
+
+  test('ignores concurrent mutations to publicKey and capsule during async checks', async () => {
+    const { aliceKey, signedKey } = await publishAliceKey();
+    const publicKeyCopy = signedKey.publicKey.slice();
+    let mutatingProvider = {
+      getChainId: async () => CHAIN_ID,
+      callContract: async (call: Call) => {
+        publicKeyCopy.fill(0);
+        return provider.callContract(call);
+      },
+    } as unknown as ProviderInterface;
+    const bobSide = await mlkem.encapsulate(
+      mutatingProvider,
+      { ...signedKey, publicKey: publicKeyCopy },
+      BOB
+    );
+    const capsuleCopy = bobSide.capsule.slice();
+    const bobSig = await bobSigner.signMessage(bobSide.typedData, BOB);
+    const signedCapsule: MlKemSignedCapsule = {
+      senderAddress: BOB,
+      capsule: capsuleCopy,
+      timestamp: bobSide.timestamp,
+      signature: bobSig,
+    };
+    mutatingProvider = {
+      getChainId: async () => CHAIN_ID,
+      callContract: async (call: Call) => {
+        capsuleCopy.fill(0);
+        return provider.callContract(call);
+      },
+    } as unknown as ProviderInterface;
+    const aliceSecret = await mlkem.decapsulate(
+      mutatingProvider,
+      signedCapsule,
+      ALICE,
+      aliceKey.seed
+    );
+    expect(aliceSecret).toEqual(bobSide.sharedSecret);
+  });
 });
 
 describe('mlkem with SLH-DSA accounts', () => {

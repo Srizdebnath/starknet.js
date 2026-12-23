@@ -152,7 +152,9 @@ export async function encapsulate(
   signedKey: MlKemSignedKey,
   senderAddress: starknet.BigNumberish
 ): Promise<MlKemEncapsulation> {
-  checkBytes(signedKey.publicKey, PUBLIC_KEY_SIZE, 'public key');
+  // Snapshot the caller's buffer before awaiting so concurrent mutations cannot swap the key after
+  // its signature is verified.
+  const publicKey = Uint8Array.from(checkBytes(signedKey.publicKey, PUBLIC_KEY_SIZE, 'public key'));
   checkTime(signedKey.validUntil, 'validUntil');
   // Alice owns the key. Bob calls this function: he makes the capsule and sends it.
   const aliceAddress = parseFelt(signedKey.keyOwnerAddress, 'ML-KEM key owner address');
@@ -162,27 +164,28 @@ export async function encapsulate(
     throw new Error(`ML-KEM: the key of the account ${owner} has expired.`);
   }
   const chainId = await provider.getChainId();
-  const keyHash = hashBytes(signedKey.publicKey);
+  const keyHash = hashBytes(publicKey);
   const keyMessage = publicKeyMessage(chainId, keyHash, signedKey.validUntil);
   await checkSignature(provider, keyMessage, signedKey.signature, aliceAddress);
 
   // noble calls the capsule `cipherText`.
-  const { cipherText: capsule, sharedSecret: mlKemSecret } = ml_kem768.encapsulate(
-    signedKey.publicKey
-  );
-  const capsuleHash = hashBytes(capsule);
-  const timestamp = nowInSeconds();
-  const sharedSecret = finalSecret(mlKemSecret, {
-    chainId,
-    keyOwnerAddress: aliceAddress,
-    senderAddress: bobAddress,
-    keyHash,
-    capsuleHash,
-  });
-  // Erase the ML-KEM secret: write 0 in each byte, so that it does not stay in memory.
-  mlKemSecret.fill(0);
-  const typedData = capsuleMessage(chainId, aliceAddress, keyHash, capsuleHash, timestamp);
-  return { sharedSecret, capsule, timestamp, typedData };
+  const { cipherText: capsule, sharedSecret: mlKemSecret } = ml_kem768.encapsulate(publicKey);
+  try {
+    const capsuleHash = hashBytes(capsule);
+    const timestamp = nowInSeconds();
+    const sharedSecret = finalSecret(mlKemSecret, {
+      chainId,
+      keyOwnerAddress: aliceAddress,
+      senderAddress: bobAddress,
+      keyHash,
+      capsuleHash,
+    });
+    const typedData = capsuleMessage(chainId, aliceAddress, keyHash, capsuleHash, timestamp);
+    return { sharedSecret, capsule, timestamp, typedData };
+  } finally {
+    // Erase the ML-KEM secret: write 0 in each byte, so that it does not stay in memory.
+    mlKemSecret.fill(0);
+  }
 }
 
 /**
@@ -217,7 +220,9 @@ export async function decapsulate(
   keyOwnerAddress: starknet.BigNumberish,
   seed: Uint8Array
 ): Promise<Uint8Array> {
-  checkBytes(signedCapsule.capsule, CAPSULE_SIZE, 'capsule');
+  // Snapshot the caller's capsule buffer before awaiting so concurrent mutations cannot alter it
+  // after signature verification.
+  const capsule = Uint8Array.from(checkBytes(signedCapsule.capsule, CAPSULE_SIZE, 'capsule'));
   checkTime(signedCapsule.timestamp, 'timestamp');
   checkBytes(seed, SEED_SIZE, 'seed');
   // Alice calls this function: she owns the key. Bob made the capsule and sent it.
@@ -227,22 +232,24 @@ export async function decapsulate(
   try {
     const chainId = await provider.getChainId();
     const keyHash = hashBytes(publicKey);
-    const capsuleHash = hashBytes(signedCapsule.capsule);
+    const capsuleHash = hashBytes(capsule);
     const { timestamp } = signedCapsule;
     const typedData = capsuleMessage(chainId, aliceAddress, keyHash, capsuleHash, timestamp);
     await checkSignature(provider, typedData, signedCapsule.signature, bobAddress);
 
-    const mlKemSecret = ml_kem768.decapsulate(signedCapsule.capsule, secretKey);
-    const sharedSecret = finalSecret(mlKemSecret, {
-      chainId,
-      keyOwnerAddress: aliceAddress,
-      senderAddress: bobAddress,
-      keyHash,
-      capsuleHash,
-    });
-    // Erase the ML-KEM secret: write 0 in each byte, so that it does not stay in memory.
-    mlKemSecret.fill(0);
-    return sharedSecret;
+    const mlKemSecret = ml_kem768.decapsulate(capsule, secretKey);
+    try {
+      return finalSecret(mlKemSecret, {
+        chainId,
+        keyOwnerAddress: aliceAddress,
+        senderAddress: bobAddress,
+        keyHash,
+        capsuleHash,
+      });
+    } finally {
+      // Erase the ML-KEM secret: write 0 in each byte, so that it does not stay in memory.
+      mlKemSecret.fill(0);
+    }
   } finally {
     // This part runs in all cases, also after an error.
     // Erase the secret key: write 0 in each byte, so that it does not stay in memory.
