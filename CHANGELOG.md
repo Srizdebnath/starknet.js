@@ -1,3 +1,9 @@
+## [11.14.7](https://github.com/starknet-foundation/starknet.js/compare/v11.14.6...v11.14.7) (2026-12-23)
+
+### Performance Improvements
+
+- **falcon:** compute the NTT with FFTCore of @noble/curves and the public key with noble ([a03f9dc](https://github.com/starknet-foundation/starknet.js/commit/a03f9dccc63a93d0278cafa638e87beca0e85038))
+
 ## [11.14.6](https://github.com/starknet-foundation/starknet.js/compare/v11.14.5...v11.14.6) (2026-12-22)
 
 ### Bug Fixes
