@@ -1,12 +1,14 @@
 /* eslint-disable no-bitwise */
 /* eslint-disable no-plusplus */
-import { N, Q } from './constants';
+import { FFTCore, reverseBits, type FFTCoreLoop } from '@noble/curves/abstract/fft.js';
+import { invert } from '@noble/curves/abstract/modular.js';
+import { N, Q, QB } from './constants';
 import { NTT_ROOTS_ALL } from './nttRoots';
 
-/** Inverse of 2 mod q. */
-const I2 = 6145;
-/** Square root of -1 mod q (NTT root for n = 2). */
-const SQR1 = 1479;
+/** log2(512): the number of bits of an index of the NTT. */
+const LOG_N = 9;
+/** A primitive 1024th root of unity mod q: 49^512 = -1 mod q. */
+const PSI = 49;
 
 /**
  * Reduces an integer to [0, q).
@@ -23,30 +25,8 @@ const SQR1 = 1479;
 export const modQ = (a: number): number => ((a % Q) + Q) % Q;
 
 /**
- * base^exponent mod q, by square and multiply.
- * @param {number} base the base
- * @param {number} exponent a non-negative integer
- * @returns {number} the power, in [0, q)
- * @example
- * ```typescript
- * const result = powMod(2, 10);
- * // result = 1024
- * const result2 = powMod(1479, 2);
- * // result2 = 12288   (1479 is a square root of -1 mod q)
- * ```
- */
-function powMod(base: number, exponent: number): number {
-  let result = 1;
-  let b = modQ(base);
-  for (let e = exponent; e > 0; e >>= 1) {
-    if (e & 1) result = (result * b) % Q;
-    b = (b * b) % Q;
-  }
-  return result;
-}
-
-/**
- * Inverse mod q (Fermat); throws for 0. No cache: inputs may be derived from secret keys.
+ * Inverse mod q, computed by `invert` of @noble/curves; throws for 0. No cache: inputs may be derived
+ * from secret keys.
  * @param {number} x an integer that is not a multiple of q
  * @returns {number} the inverse of x mod q, in [1, q)
  * @throws {Error} when x is a multiple of q
@@ -61,7 +41,7 @@ function powMod(base: number, exponent: number): number {
 export function invMod(x: number): number {
   const r = modQ(x);
   if (r === 0) throw new Error('Falcon512: 0 has no inverse mod q');
-  return powMod(r, Q - 2);
+  return Number(invert(BigInt(r), QB));
 }
 
 /**
@@ -94,80 +74,85 @@ function checkSize(n: number): void {
   }
 }
 
-/**
- * Recursive NTT of coefficients already in [0, q); `ntt` checks and reduces its input first.
- * @param {number[]} f the coefficients, in [0, q), of size a power of 2
- * @returns {number[]} the NTT of f
- * @example
- * ```typescript
- * const result = nttRec([1, 2]);
- * // result = [2959, 9332]
- * ```
- */
-function nttRec(f: number[]): number[] {
-  const n = f.length;
-  if (n === 2) {
-    const t = (SQR1 * f[1]) % Q;
-    return [modQ(f[0] + t), modQ(f[0] - t)];
-  }
-  const half = n / 2;
-  const even: number[] = new Array(half);
-  const odd: number[] = new Array(half);
-  for (let i = 0; i < half; i++) {
-    even[i] = f[2 * i];
-    odd[i] = f[2 * i + 1];
-  }
-  const a = nttRec(even);
-  const b = nttRec(odd);
-  const w = nttRoots(n);
-  const out: number[] = new Array(n);
-  for (let i = 0; i < half; i++) {
-    const wb = (w[2 * i] * b[i]) % Q;
-    out[2 * i] = modQ(a[i] + wb);
-    out[2 * i + 1] = modQ(a[i] - wb);
-  }
-  return out;
-}
+// Arithmetic mod q for FFTCore, on numbers in [0, q). q² is below 2^53, so every product is exact.
+const fieldZq = {
+  add: (a: number, b: number): number => (a + b) % Q,
+  sub: (a: number, b: number): number => (a - b + Q) % Q,
+  mul: (a: number, b: number): number => (a * b) % Q,
+  inv: invMod,
+};
+
+// The powers PSI^0, PSI^1, …, PSI^511 mod q.
+const powersOfPsi: number[] = [1];
+for (let k = 1; k < N; k++) powersOfPsi.push((powersOfPsi[k - 1] * PSI) % Q);
+// The roots PSI^bitrev(i), in the order where FFTCore reads them. The first n of them are the roots of
+// the NTT of size n.
+const ROOTS_FOR_FFTCORE = Array.from({ length: N }, (_, i) => powersOfPsi[reverseBits(i, LOG_N)]);
+
+/** What the NTT of one size needs. */
+type NttTables = {
+  /** The forward loop of FFTCore. */
+  forward: FFTCoreLoop<number>;
+  /** The inverse loop of FFTCore, before the product by 1/n. */
+  inverse: FFTCoreLoop<number>;
+  /** 1/n mod q. */
+  inverseOfSize: number;
+  /** falconOrder[i]: the place, in the output of FFTCore, of the value that falcon.py puts at place i. */
+  falconOrder: readonly number[];
+};
 
 /**
- * Recursive inverse NTT of values already in [0, q); `intt` checks and reduces its input first.
- * @param {number[]} fNtt the NTT values, in [0, q), of size a power of 2
- * @returns {number[]} the coefficients, in [0, q)
+ * Prepares the NTT of size n, with the same settings as `genCrystals` of @noble/post-quantum 0.8.1 in
+ * its ML-DSA mode: the forward NTT is the DIF loop, the inverse NTT is the DIT loop, then a product by
+ * 1/n. FFTCore and falcon.py put the values in different orders. The NTT of the polynomial x is the
+ * list of the roots themselves, so it shows both orders.
+ * @param {number} n a power of 2, from 2 to 512
+ * @returns {NttTables} the loops, 1/n mod q, and the order of falcon.py
  * @example
  * ```typescript
- * const result = inttRec([2959, 9332]);
- * // result = [1, 2]
+ * const result = makeNttTables(512).inverseOfSize;
+ * // result = 12265   (512 · 12265 = 1 mod q)
  * ```
  */
-function inttRec(fNtt: number[]): number[] {
-  const n = fNtt.length;
-  if (n === 2) {
-    const s = modQ(fNtt[0] + fNtt[1]);
-    const d = modQ(fNtt[0] - fNtt[1]);
-    return [(I2 * s) % Q, (((I2 * invMod(SQR1)) % Q) * d) % Q];
-  }
-  const half = n / 2;
-  const w = nttRoots(n);
-  const f0: number[] = new Array(half);
-  const f1: number[] = new Array(half);
-  for (let i = 0; i < half; i++) {
-    const s = modQ(fNtt[2 * i] + fNtt[2 * i + 1]);
-    const d = modQ(fNtt[2 * i] - fNtt[2 * i + 1]);
-    f0[i] = (I2 * s) % Q;
-    f1[i] = (((I2 * d) % Q) * invMod(w[2 * i])) % Q;
-  }
-  const a = inttRec(f0);
-  const b = inttRec(f1);
-  const out: number[] = new Array(n);
-  for (let i = 0; i < half; i++) {
-    out[2 * i] = a[i];
-    out[2 * i + 1] = b[i];
-  }
-  return out;
+function makeNttTables(n: number): NttTables {
+  const settings = {
+    N: n,
+    roots: ROOTS_FOR_FFTCORE.slice(0, n),
+    invertButterflies: true,
+    skipStages: 0,
+    brp: false,
+  };
+  const forward = FFTCore(fieldZq, { dit: false, ...settings });
+  const inverse = FFTCore(fieldZq, { dit: true, ...settings });
+  const x = new Array<number>(n).fill(0);
+  x[1] = 1;
+  const rootsInFftCoreOrder = forward(x);
+  return {
+    forward,
+    inverse,
+    inverseOfSize: invMod(n),
+    falconOrder: nttRoots(n).map((root) => rootsInFftCoreOrder.indexOf(root)),
+  };
 }
 
+/** The NTT of size 512, the only size outside the tests, prepared once. */
+const NTT_TABLES_512 = makeNttTables(N);
+
 /**
- * NTT in the falcon.py convention (same as falcon-rs and falcon.cairo). Coefficients may be negative.
+ * The tables of size n: prepared once for 512, made again at each call for the other sizes.
+ * @param {number} n a power of 2, from 2 to 512
+ * @returns {NttTables} the tables of size n
+ * @example
+ * ```typescript
+ * const result = nttTables(512) === nttTables(512);
+ * // result = true
+ * ```
+ */
+const nttTables = (n: number): NttTables => (n === N ? NTT_TABLES_512 : makeNttTables(n));
+
+/**
+ * NTT in the falcon.py convention (same as falcon-rs and falcon.cairo), computed with FFTCore of
+ * @noble/curves. Coefficients may be negative.
  * @param {ArrayLike<number>} f the coefficients, of size a power of 2 from 2 to 512
  * @returns {number[]} the NTT of f, in [0, q)
  * @throws {Error} when the size of f is not a power of 2 in [2, 512]
@@ -181,7 +166,9 @@ function inttRec(fNtt: number[]): number[] {
  */
 export function ntt(f: ArrayLike<number>): number[] {
   checkSize(f.length);
-  return nttRec(Array.from(f, modQ));
+  const { forward, falconOrder } = nttTables(f.length);
+  const values = forward(Array.from(f, modQ));
+  return falconOrder.map((place) => values[place]);
 }
 
 /**
@@ -197,7 +184,12 @@ export function ntt(f: ArrayLike<number>): number[] {
  */
 export function intt(fNtt: ArrayLike<number>): number[] {
   checkSize(fNtt.length);
-  return inttRec(Array.from(fNtt, modQ));
+  const { inverse, inverseOfSize, falconOrder } = nttTables(fNtt.length);
+  const values = new Array<number>(fNtt.length);
+  falconOrder.forEach((place, i) => {
+    values[place] = modQ(fNtt[i]);
+  });
+  return inverse(values).map((v) => (v * inverseOfSize) % Q);
 }
 
 /**
